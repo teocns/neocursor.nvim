@@ -79,6 +79,9 @@ nvim --headless -u NONE -c "luafile test/flow_spec.lua"
 # hint chrome: rendering + show_hints normalization
 nvim --headless -u NONE -c "luafile test/hints_spec.lua"
 
+# hint_keys: the key names the hint chrome prints, default and custom
+nvim --headless -u NONE -c "luafile test/hint_keys_spec.lua"
+
 # insert-only: a reply landing after <Esc> is dropped, <C-c> dismisses like
 # <Esc>, <C-o> is a detour — driven through Neovim's real main loop
 nvim --headless -u NONE -c "luafile test/modes_spec.lua"
