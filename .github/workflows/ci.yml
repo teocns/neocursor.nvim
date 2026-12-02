@@ -42,9 +42,9 @@ jobs:
       - name: path resolution (all three platform layouts, faked)
         run: python test/paths_spec.py
 
-      # DPAPI, the macOS keychain and Linux keyrings can't be signed into on a
-      # runner: the spec stubs the key lookups and checks the AES layer with
-      # fixtures, including ones sealed by real Electron (safestorage_linux.sh).
+      # Nobody is signed into Cursor on a runner, so the keychain and keyring
+      # lookups are stubbed and the AES layer runs on fixtures, some sealed by
+      # real Electron (safestorage_linux.sh). DPAPI is real on windows-latest.
       - name: token decoding (plain, and Cursor 3.32+ encrypted-at-rest on all three OSes)
         run: uv run --with cryptography test/token_spec.py
 

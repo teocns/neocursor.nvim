@@ -157,6 +157,40 @@ with tempfile.TemporaryDirectory() as td:
         ct._dpapi_unprotect = real_dpapi
         del os.environ["CURSOR_CONFIG_DIR"]
 
+if sys.platform == "win32":
+    # The one piece no other OS can run: real DPAPI for the runner's user, then
+    # the whole unstubbed chain Local State -> DPAPI -> AES-256-GCM -> token.
+    print("Windows DPAPI (real, current user)")
+    import ctypes
+    from ctypes import wintypes
+
+    class _Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    def dpapi_protect(data: bytes) -> bytes:  # what Chromium does to the os_crypt key
+        buf = ctypes.create_string_buffer(data, len(data))
+        src, out = _Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), _Blob()
+        assert ctypes.windll.crypt32.CryptProtectData(ctypes.byref(src), None, None, None, None, 0, ctypes.byref(out))
+        try:
+            return ctypes.string_at(out.pbData, out.cbData)
+        finally:
+            ctypes.windll.kernel32.LocalFree(out.pbData)
+
+    key = os.urandom(32)
+    sealed_key = dpapi_protect(key)
+    check("CryptUnprotectData through ctypes gives the key back", lambda: ct._dpapi_unprotect(sealed_key), key)
+    check("a blob DPAPI didn't make fails loudly",
+          raises(lambda: ct._dpapi_unprotect(b"not a dpapi blob")) is not None)
+    with tempfile.TemporaryDirectory() as td:
+        os.environ["CURSOR_CONFIG_DIR"] = td
+        Path(td, "Local State").write_text(json.dumps(
+            {"os_crypt": {"encrypted_key": base64.b64encode(b"DPAPI" + sealed_key).decode()}}), encoding="utf-8")
+        try:
+            check("end to end: Local State + DPAPI + GCM, nothing stubbed",
+                  lambda: ct.decode(wrap(b"v10", seal_gcm(TOKEN.encode(), key)), platform="win32"), TOKEN)
+        finally:
+            del os.environ["CURSOR_CONFIG_DIR"]
+
 print("malformed and unknown")
 check("not base64", raises(lambda: ct.decode(ct.PREFIX + "!!!", platform="darwin", keys=Keys())) is not None)
 check("storage_format: malformed", ct.storage_format(ct.PREFIX + "!!!"), "encrypted (malformed)")
