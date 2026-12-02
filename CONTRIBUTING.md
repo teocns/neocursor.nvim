@@ -96,6 +96,9 @@ nvim --headless -u NONE -c "luafile test/hints_spec.lua"
 # hint_keys: the key names the hint chrome prints, default and custom
 nvim --headless -u NONE -c "luafile test/hint_keys_spec.lua"
 
+# restart: stop() + start() straight away leaves the new sidecar running
+nvim --headless -u NONE -c "luafile test/restart_spec.lua"
+
 # insert-only: a reply landing after <Esc> is dropped, <C-c> dismisses like
 # <Esc>, <C-o> is a detour — driven through Neovim's real main loop
 nvim --headless -u NONE -c "luafile test/modes_spec.lua"

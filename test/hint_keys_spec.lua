@@ -86,10 +86,7 @@ end
 
 nc.setup({ debounce = 30, map_tab = false, sidecar_cmd = sidecar })
 round("default", "<Tab>", "<Esc>")
-nc.stop() -- fresh sidecar + config for the second round
--- Let the old job's on_exit run before restarting: it clears state.job without
--- checking which job exited, so firing after setup() would orphan the new one.
-vim.wait(500, function() return false end)
+nc.stop() -- fresh sidecar + config for the second round; restart_spec covers the restart itself
 nc.setup({ debounce = 30, map_tab = false, sidecar_cmd = sidecar, hint_keys = { accept = "<C-y>", dismiss = "<C-x>" } })
 round("custom", "<C-y>", "<C-x>")
 

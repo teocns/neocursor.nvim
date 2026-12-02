@@ -590,8 +590,12 @@ local function handle_line(line)
   if res.config then apply_config(res.config) else handle_result(res) end
 end
 
-local function on_stdout(_, data)
-  if not data then return end
+-- Every job callback checks it still belongs to the live sidecar. After
+-- stop() + start(), the old job's output and exit arrive late; acting on them
+-- would feed a dead process's lines into the new session, or (on_exit) clear
+-- the new job and leave the plugin inert.
+local function on_stdout(id, data)
+  if id ~= state.job or not data then return end
   data[1] = state.partial .. (data[1] or "")
   state.partial = table.remove(data) or ""
   for _, l in ipairs(data) do
@@ -600,8 +604,8 @@ local function on_stdout(_, data)
   end
 end
 
-local function on_stderr(_, data)
-  if not data then return end
+local function on_stderr(id, data)
+  if id ~= state.job or not data then return end
   for _, l in ipairs(data) do
     l = l:gsub("\r$", "")
     if l ~= "" then
@@ -627,7 +631,8 @@ function M.start()
   local job = vim.fn.jobstart(cmd, {
     on_stdout = on_stdout,
     on_stderr = on_stderr,
-    on_exit = function()
+    on_exit = function(id)
+      if id ~= state.job then return end -- a stopped or replaced sidecar: not ours to clean up
       local never_ready = not state.ready
       state.job = nil; state.ready = false; state.awaiting = false
       log("SIDECAR exited")
