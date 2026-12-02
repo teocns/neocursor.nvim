@@ -24,8 +24,7 @@ first question is "which Cursor?", and the answer is here and in
 
 | neocursor | Date | Built and tested against | What changed on Cursor's side |
 |---|---|---|---|
-| next: encrypted token (#14) | 2026-12-02 | **3.32.25** (macOS, live) | Token encrypted at rest; now decrypted on macOS, Linux and Windows |
-| next: #12, #13 | 2026-09-02 | **3.18.9** | none |
+| v0.5.0 | 2026-12-02 | **3.32.25** (live: macOS, and Linux via `test/docker_linux.sh --live`) | Token encrypted at rest; now decrypted on macOS, Linux and Windows |
 | v0.4.0 | 2026-08-04 | **3.12.30** | none |
 | v0.3.0 | 2026-07-29 | **3.12.30** | none |
 | v0.2.0 | 2026-07-28 | **3.12.30** | none |
@@ -33,6 +32,9 @@ first question is "which Cursor?", and the answer is here and in
 
 "Live" means the real sidecar was run against Cursor's backend with a
 signed-in install of that version, not only the synthesized one CI uses.
+
+v0.5.0 also carries #12 and #13, which were developed on **3.18.9** in
+September and re-tested on 3.32.25 for the release.
 
 ---
 
