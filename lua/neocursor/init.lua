@@ -199,6 +199,10 @@ local function apply_config(cfg)
   if type(cfg.reject_hard) == "number" then state.cfg.reject_hard = cfg.reject_hard end
   if type(cfg.max_cleared) == "number" then state.cfg.max_cleared = cfg.max_cleared end
   if type(cfg.is_fused) == "boolean" then state.cfg.is_fused = cfg.is_fused end
+  -- What we're talking to, for :NeocursorDebug and bug reports: the Cursor
+  -- build that wrote the session, and whether its token was stored encrypted.
+  if type(cfg.cursor_version) == "string" then state.cursor_version = cfg.cursor_version end
+  if type(cfg.token_storage) == "string" then state.token_storage = cfg.token_storage end
   log(("CONFIG  debounce=%sms heuristics=%d excludes=%d"):format(
     state.cfg.debounce, #state.cfg.heuristics, #state.cfg.exclude_patterns))
 end
@@ -1138,7 +1142,8 @@ function M.setup(opts)
   opts = opts or {}
   state.cfg = {
     debounce = opts.debounce or 250,
-    sidecar_cmd = opts.sidecar_cmd or { "uv", "run", "--with", "httpx[http2]" },
+    -- cryptography decrypts Cursor 3.32+'s at-rest token; see cursor_token.py
+    sidecar_cmd = opts.sidecar_cmd or { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
     map_tab = opts.map_tab ~= false, -- set false when another plugin (cmp) owns <Tab>
     filetypes = opts.filetypes,      -- optional allow-list; nil = all normal buffers
     show_hints = normalize_hints(opts.show_hints), -- display-only chrome; see normalize_hints
@@ -1295,6 +1300,8 @@ function M.setup(opts)
     local lines = {
       "── neocursor debug ──",
       "sidecar job : " .. tostring(state.job) .. (state.ready and "  READY" or "  (no ready signal)"),
+      "cursor      : " .. tostring(state.cursor_version or "unknown")
+        .. "  token=" .. tostring(state.token_storage or "unknown"),
       "requests    : seq=" .. tostring(state.seq) .. "  last_ok=" .. tostring(state.last_ok_at or "never"),
       "suggestion  : " .. (s and (s.mode .. "  lines=" .. #s.lines) or "none"),
       "chain       : " .. (state.queue and (state.queue.idx .. "/" .. #state.queue.list) or "none"),

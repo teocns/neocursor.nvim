@@ -13,7 +13,7 @@ require("neocursor").setup({
   filetypes   = nil,
   show_hints  = true,
   hint_keys   = { accept = "<Tab>", dismiss = "<Esc>" },
-  sidecar_cmd = { "uv", "run", "--with", "httpx[http2]" },
+  sidecar_cmd = { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
 })
 ```
 
@@ -152,10 +152,16 @@ Either key may be omitted; it falls back to its default.
 
 ## `sidecar_cmd`
 
-`string[]` — default `{ "uv", "run", "--with", "httpx[http2]" }`
+`string[]` — default `{ "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" }`
 
 How the Python sidecar is launched. The plugin appends the script path, so this
 is the prefix — interpreter and dependency handling only.
+
+A custom command needs both packages: `httpx[http2]` for the backend, and
+`cryptography` to decrypt the token Cursor 3.32+ stores encrypted (see
+[Troubleshooting](./troubleshooting.md#signed-in-but-every-request-says-not-logged-in)).
+Without `cryptography`, a plain token still works and an encrypted one fails
+with a message naming the package.
 
 Override this only for unusual Python setups (a vendored interpreter, an
 air-gapped machine with deps pre-installed). If suggestions stop working after

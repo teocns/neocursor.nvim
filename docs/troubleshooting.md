@@ -73,6 +73,51 @@ Set these where Neovim will inherit them — your shell profile, or
 neocursor uses an existing session; it cannot create one. Open Cursor, confirm
 you're logged in, and let it sync once before trying again.
 
+### Signed in, but every request says "not logged in"
+
+Cursor 3.32+ encrypts the stored token at rest: the `cursorAuth/accessToken`
+row starts with `cursor-safe-storage:v1:` instead of being a JWT. The sidecar
+decrypts it with the key Cursor keeps in your OS secrets store. Which store
+depends on the platform; see
+[Compatibility](./compatibility.md#how-cursor-stores-the-session-token) for the
+formats. `:NeocursorDebug` shows what you have (`token=plain` or
+`token=encrypted v10`).
+
+**macOS.** The key is the login keychain item `Cursor Safe Storage`, read with
+Apple's `security` tool. On each Neovim start macOS asks whether `security` may
+access it:
+
+- **Allow** works for this launch only, and you'll be asked again next time.
+- **Always Allow** stops the prompts, but it adds `security` to that item's
+  access list. After that, any program running as you can read Cursor's
+  safe-storage key by running `security` without a prompt, not only neocursor.
+  That key protects what Cursor stores with safeStorage, including this token.
+  Choose it only if that trade-off is fine on your machine. You can undo it in
+  Keychain Access → `Cursor Safe Storage` → Access Control.
+- **Deny** makes the sidecar exit with a message saying so. Restart Neovim to be
+  asked again.
+
+**Linux.** Cursor only encrypts when GNOME Keyring (libsecret) or KWallet is
+running. The sidecar asks the keyring through `secret-tool` (package
+`libsecret-tools` on Debian/Ubuntu, `libsecret` elsewhere) or `kwallet-query`,
+so one of them must be installed and the keyring unlocked. Without a keyring
+Cursor keeps the token plain and nothing extra is needed.
+
+**Windows.** The key is in `%APPDATA%\Cursor\Local State`, protected by DPAPI for
+your Windows user. Nothing to install and no prompt: it only works when Neovim
+runs as the same Windows user as Cursor.
+
+**Every platform.** Decryption uses the Python `cryptography` package, which the
+default `sidecar_cmd` includes. A custom `sidecar_cmd` needs it too (see
+[`sidecar_cmd`](./configuration.md#sidecar_cmd)).
+
+To test decryption on its own, without starting Neovim (it prints only the
+token's shape, never the token):
+
+```sh
+uv run --with cryptography cursor_token.py   # in the plugin directory
+```
+
 ---
 
 ## The sidecar won't start
@@ -87,10 +132,10 @@ Common causes:
 - **`uv` isn't on Neovim's `PATH`.** A GUI-launched Neovim often has a narrower
   `PATH` than your terminal. Verify from inside Neovim: `:echo exepath('uv')`.
   Empty means Neovim can't see it, even if your shell can.
-- **First run is still fetching deps.** The sidecar pulls `httpx[http2]` on
-  first launch. Give it a few seconds, or pre-warm it:
+- **First run is still fetching deps.** The sidecar pulls `httpx[http2]` and
+  `cryptography` on first launch. Give it a few seconds, or pre-warm it:
   ```sh
-  uv run --with "httpx[http2]" python -c "import httpx"
+  uv run --with "httpx[http2]" --with cryptography python -c "import httpx"
   ```
 - **A custom `sidecar_cmd` that doesn't work.** Clear the override and retry
   with the default before debugging anything else.
@@ -173,6 +218,7 @@ Include:
 
 - `:NeocursorDebug` output
 - `uv run cursor_paths.py` output — required for anything path- or auth-related
+  (it includes the Cursor version)
 - OS, and how Cursor was installed (official build, Flatpak, Snap, AUR, WSL-side)
 - `nvim --version`
 - `:NeocursorLog` excerpt if the failure is intermittent
