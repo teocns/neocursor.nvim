@@ -87,6 +87,9 @@ python test/handshake_spec.py
 # the tab-tab-tab flow: canned sidecar, real jobstart plumbing, live insert session
 nvim --headless -u NONE -c "luafile test/flow_spec.lua"
 
+# filter / hide(): suggestions held back without filing a rejection
+nvim --headless -u NONE -c "luafile test/filter_spec.lua"
+
 # hint chrome: rendering + show_hints normalization
 nvim --headless -u NONE -c "luafile test/hints_spec.lua"
 

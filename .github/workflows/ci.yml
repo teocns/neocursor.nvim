@@ -54,6 +54,9 @@ jobs:
       - name: headless tab-flow spec (canned sidecar, real jobstart plumbing)
         run: nvim --headless -u NONE -c "luafile test/flow_spec.lua"
 
+      - name: filter / hide spec (held back without filing a rejection)
+        run: nvim --headless -u NONE -c "luafile test/filter_spec.lua"
+
       - name: hint chrome spec (show_hints rendering + normalization)
         run: nvim --headless -u NONE -c "luafile test/hints_spec.lua"
 
