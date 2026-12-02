@@ -15,11 +15,12 @@ Protocol (one JSON object per line, both directions):
 line/col in the request are 0-indexed (neovim). range in the reply is
 1-indexed inclusive (as Cursor's backend returns it).
 
-Launch:  uv run --with 'httpx[http2]' sidecar.py
+Launch:  uv run --with 'httpx[http2]' --with cryptography sidecar.py
 """
 import io, os, sys, json, base64, time, sqlite3, struct, socket, subprocess, threading
 import httpx
 import cursor_paths
+import cursor_token
 
 # Pin the stdio codec instead of inheriting the platform's: Windows text mode
 # would rewrite our "\n" record separator to "\r\n" (the client frames replies
@@ -73,7 +74,8 @@ if sys.platform == "darwin":  # the bug is mDNSResponder's; elsewhere getaddrinf
 URL = "https://api2.cursor.sh/aiserver.v1.AiService/StreamCpp"
 
 
-def read_token() -> str:
+def read_stored_token() -> str:
+    """cursorAuth/accessToken exactly as Cursor stored it (maybe encrypted)."""
     if not cursor_paths.state_db().is_file():
         raise RuntimeError(cursor_paths.not_found_message())
     con = sqlite3.connect(cursor_paths.state_db_uri(), uri=True)
@@ -86,6 +88,12 @@ def read_token() -> str:
             f"no cursorAuth/accessToken in {cursor_paths.state_db()} — is Cursor signed in?"
         )
     return row[0]
+
+
+# Filled in as startup progresses, so a failure report can say which Cursor and
+# which token format it hit. That pair is what changes under us between Cursor
+# releases (3.32 started encrypting the token), so it goes in every bug report.
+INSTALL = {"cursor_version": None, "token_storage": None}
 
 
 def alf(b: bytes) -> bytes:
@@ -107,7 +115,10 @@ def frame(b: bytes) -> bytes:
 
 def read_session():
     """Token + machine ids from the local Cursor install."""
-    tok = read_token()
+    INSTALL["cursor_version"] = cursor_paths.app_version()
+    stored = read_stored_token()
+    INSTALL["token_storage"] = cursor_token.storage_format(stored)
+    tok = cursor_token.decode(stored)  # Cursor 3.32+ encrypts it at rest
     sj_path = cursor_paths.storage_json()
     try:
         with open(sj_path, encoding="utf-8") as fh:
@@ -128,10 +139,18 @@ except Exception as e:
     # The common first-run failure is "Cursor isn't where we looked", and a
     # traceback buries it. The client replays these lines verbatim in :messages.
     sys.stderr.write(f"neocursor sidecar: {e}\n")
+    if INSTALL["cursor_version"] or INSTALL["token_storage"]:
+        sys.stderr.write(
+            f"neocursor sidecar: Cursor {INSTALL['cursor_version'] or 'version unknown'}, "
+            f"token stored {INSTALL['token_storage'] or 'unknown'}\n"
+        )
     sys.stderr.flush()
     raise SystemExit(1)
 CLIENT = httpx.Client(http2=True, timeout=30)
 HEADERS = {
+    # Not the installed Cursor's version (that's INSTALL["cursor_version"]): a
+    # client version lifted from Cursor's bundle while reverse-engineering in
+    # July 2026 (Cursor 3.12.30) and accepted by the backend ever since.
     "x-cursor-client-version": "1.1.3",
     "x-cursor-client-type": "ide",
     "connect-protocol-version": "1",
@@ -328,6 +347,8 @@ def main():
         "reject_hard": (cfg.get("recentlyRejectedEditThresholds") or {}).get("hardRejectThreshold"),
         "max_cleared": cfg.get("maxNumberOfClearedSuggestionsSinceLastAccept"),
         "is_fused": cfg.get("isFusedCursorPredictionModel"),
+        "cursor_version": INSTALL["cursor_version"],
+        "token_storage": INSTALL["token_storage"],
     }}) + "\n")
     sys.stdout.flush()
     # Requests are served concurrently, newest-wins: each arrival bumps `gen`,

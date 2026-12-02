@@ -22,7 +22,8 @@ uv run cursor_paths.py   # in the plugin directory
 ```
 
 Required for anything path- or auth-related. It prints every candidate location
-checked and which one won, which usually identifies the problem outright.
+checked and which one won, plus the Cursor version, which usually identifies the
+problem outright.
 
 Also helpful: your OS, how Cursor was installed (official build, Flatpak, Snap,
 AUR, WSL-side), Neovim version (`nvim --version`), and `:NeocursorLog` output if
@@ -40,8 +41,11 @@ lua/neocursor/
 
 sidecar.py        stdio bridge: Neovim JSON ⇄ Cursor StreamCpp (Connect/protobuf over h2)
 cursor_paths.py   platform path resolution — also runnable standalone as a diagnostic
+cursor_token.py   decodes the stored token: plain JWT, or Cursor 3.32+'s encrypted-at-rest
+                  token on macOS / Linux / Windows; runnable standalone as a diagnostic
 
-docs/             installation variants, full config reference, troubleshooting
+docs/             installation variants, full config reference, troubleshooting,
+                  and compatibility.md: which Cursor version each release was tested on
 demo/             the recording harness that generates assets/demo.gif
 test/             specs; all of these run in CI on macOS, Linux and Windows
 poc/              protocol spikes kept for reference; never loaded at runtime
@@ -69,6 +73,13 @@ python test/docs_links.py
 
 # path resolution across all three platform layouts (synthesized, no Cursor needed)
 python test/paths_spec.py
+
+# token decoding on all three platforms: plain tokens, Cursor 3.32+ encrypted-at-rest,
+# Linux fixtures sealed by real Electron, stubbed keychain/keyring CLIs
+uv run --with cryptography test/token_spec.py
+
+# regenerate those Electron fixtures (Docker; real Electron + GNOME keyring)
+./test/safestorage_linux.sh
 
 # sidecar startup contract against a synthesized Cursor install
 python test/handshake_spec.py
@@ -136,6 +147,9 @@ explains the design and the traps in more detail.
   options should cover both the default and the non-default path.
 - **Keep the default path unchanged** unless that *is* the change, and say so
   loudly in the description if it is.
+- **Say which Cursor you ran.** Put the version from `:NeocursorDebug` in the
+  description. If the change depends on Cursor's behavior, or you're tagging a
+  release, add a row to [docs/compatibility.md](./docs/compatibility.md).
 - **Match the surrounding style.** The codebase comments the *why* — especially
   where behavior mirrors a specific Cursor mechanism — and skips narrating the
   *what*. Follow the file you're editing.

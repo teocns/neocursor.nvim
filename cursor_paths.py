@@ -111,6 +111,36 @@ def storage_json() -> Path:
     return support_dir().joinpath(*_REL_JSON)
 
 
+# Keys Cursor writes into state.vscdb on launch, newest-signal first: Cursor's
+# own startup metric, then VS Code's release-notes marker (older builds). Both
+# record the version that last ran — the one that wrote the token we read.
+_VERSION_KEYS = ("cursor.startupMetrics.lastVersion", "releaseNotes/lastVersion")
+
+
+def app_version():
+    """Installed Cursor version as last launched (e.g. "3.32.25"), or None.
+
+    Read from state.vscdb rather than the app bundle, so it works the same for
+    .app, AppImage, deb/rpm, Windows installers and portable installs.
+    """
+    import sqlite3
+
+    if not state_db().is_file():
+        return None
+    try:
+        con = sqlite3.connect(state_db_uri(), uri=True)
+        try:
+            for key in _VERSION_KEYS:
+                row = con.execute("SELECT value FROM ItemTable WHERE key=?", (key,)).fetchone()
+                if row and isinstance(row[0], str) and row[0].strip():
+                    return row[0].strip()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        pass
+    return None
+
+
 def searched() -> list:
     """Human-readable candidate list, for "not found" errors."""
     return [str(c) for c in candidates()]
@@ -131,6 +161,7 @@ if __name__ == "__main__":
     print(f"platform      {sys.platform} (os.name={os.name})")
     print(f"support_dir   {support_dir()}")
     print(f"state.vscdb   {db}  {'OK' if db.is_file() else 'MISSING'}")
+    print(f"cursor        {app_version() or 'version unknown'}")
     sj = storage_json()
     print(f"storage.json  {sj}  {'OK' if sj.is_file() else 'MISSING'}")
     print(f"sqlite uri    {state_db_uri()}")
