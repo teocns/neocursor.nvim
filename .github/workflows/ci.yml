@@ -42,6 +42,9 @@ jobs:
       - name: path resolution (all three platform layouts, faked)
         run: python test/paths_spec.py
 
+      - name: token decoding (plaintext passthrough, Cursor 3.x encrypted-at-rest)
+        run: python test/token_spec.py
+
       - name: sidecar startup contract (real sidecar, synthesized install)
         run: python test/handshake_spec.py
 

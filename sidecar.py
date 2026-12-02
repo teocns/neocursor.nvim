@@ -20,6 +20,7 @@ Launch:  uv run --with 'httpx[http2]' sidecar.py
 import io, os, sys, json, base64, time, sqlite3, struct, socket, subprocess, threading
 import httpx
 import cursor_paths
+import cursor_token
 
 # Pin the stdio codec instead of inheriting the platform's: Windows text mode
 # would rewrite our "\n" record separator to "\r\n" (the client frames replies
@@ -85,7 +86,8 @@ def read_token() -> str:
         raise RuntimeError(
             f"no cursorAuth/accessToken in {cursor_paths.state_db()} — is Cursor signed in?"
         )
-    return row[0]
+    # Cursor 3.x encrypts this row at rest; older builds store the JWT as-is.
+    return cursor_token.decode(row[0])
 
 
 def alf(b: bytes) -> bytes:

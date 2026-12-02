@@ -40,6 +40,7 @@ lua/neocursor/
 
 sidecar.py        stdio bridge: Neovim JSON ⇄ Cursor StreamCpp (Connect/protobuf over h2)
 cursor_paths.py   platform path resolution — also runnable standalone as a diagnostic
+cursor_token.py   decodes the stored token (plain JWT, or Cursor 3.x encrypted-at-rest)
 
 docs/             installation variants, full config reference, troubleshooting
 demo/             the recording harness that generates assets/demo.gif
@@ -69,6 +70,9 @@ python test/docs_links.py
 
 # path resolution across all three platform layouts (synthesized, no Cursor needed)
 python test/paths_spec.py
+
+# token decoding: plaintext passthrough and Cursor 3.x encrypted-at-rest
+python test/token_spec.py
 
 # sidecar startup contract against a synthesized Cursor install
 python test/handshake_spec.py

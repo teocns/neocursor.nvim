@@ -73,6 +73,20 @@ Set these where Neovim will inherit them — your shell profile, or
 neocursor uses an existing session; it cannot create one. Open Cursor, confirm
 you're logged in, and let it sync once before trying again.
 
+### Signed in, but every request says "not logged in"
+
+Cursor 3.x encrypts the stored token at rest: the `cursorAuth/accessToken` row
+starts with `cursor-safe-storage:v1:` instead of being a JWT. The sidecar
+decrypts it on macOS with the key Cursor keeps in the login keychain
+(`Cursor Safe Storage`), so the first launch may show a macOS prompt asking
+whether to allow access — choose **Always Allow**, or it will ask again on
+every Neovim start. If you denied it, the sidecar exits with a message saying
+so; restart Neovim and allow it.
+
+On Linux and Windows the encrypted format uses a different key store, which
+isn't implemented yet — the sidecar says so explicitly rather than sending the
+ciphertext as a token.
+
 ---
 
 ## The sidecar won't start
