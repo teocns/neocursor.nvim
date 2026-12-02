@@ -13,7 +13,8 @@ require("neocursor").setup({
   filetypes   = nil,
   filter      = nil,
   show_hints  = true,
-  sidecar_cmd = { "uv", "run", "--with", "httpx[http2]" },
+  hint_keys   = { accept = "<Tab>", dismiss = "<Esc>" },
+  sidecar_cmd = { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
 })
 ```
 
@@ -30,6 +31,7 @@ confirm an option actually took effect.
 - [`filetypes`](#filetypes)
 - [`filter`](#filter)
 - [`show_hints`](#show_hints)
+- [`hint_keys`](#hint_keys)
 - [`sidecar_cmd`](#sidecar_cmd)
 
 ---
@@ -162,12 +164,42 @@ show_hints = { edit = false }
 
 ---
 
+## `hint_keys`
+
+`table` — default `{ accept = "<Tab>", dismiss = "<Esc>" }`
+
+The key names printed in the hint chrome — the edit label
+(`⟪neocursor · <Tab> accept · <Esc> dismiss⟫`), the prediction pill
+(`⟪<Tab> → L42⟫`) and the startup notice. **Display only**: it maps nothing.
+
+Set it when you've moved accepting off `<Tab>`, so the label stops advertising
+a key that does something else:
+
+```lua
+require("neocursor").setup({
+  map_tab   = false,
+  hint_keys = { accept = "<C-y>", dismiss = "<C-x>" },
+})
+vim.keymap.set("i", "<C-y>", function() require("neocursor").accept() end)
+vim.keymap.set("i", "<C-x>", function() require("neocursor").dismiss() end)
+```
+
+Either key may be omitted; it falls back to its default.
+
+---
+
 ## `sidecar_cmd`
 
-`string[]` — default `{ "uv", "run", "--with", "httpx[http2]" }`
+`string[]` — default `{ "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" }`
 
 How the Python sidecar is launched. The plugin appends the script path, so this
 is the prefix — interpreter and dependency handling only.
+
+A custom command needs both packages: `httpx[http2]` for the backend, and
+`cryptography` to decrypt the token Cursor 3.32+ stores encrypted (see
+[Troubleshooting](./troubleshooting.md#signed-in-but-every-request-says-not-logged-in)).
+Without `cryptography`, a plain token still works and an encrypted one fails
+with a message naming the package.
 
 Override this only for unusual Python setups (a vendored interpreter, an
 air-gapped machine with deps pre-installed). If suggestions stop working after

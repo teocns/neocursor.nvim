@@ -42,6 +42,12 @@ jobs:
       - name: path resolution (all three platform layouts, faked)
         run: python test/paths_spec.py
 
+      # Nobody is signed into Cursor on a runner, so the keychain and keyring
+      # lookups are stubbed and the AES layer runs on fixtures, some sealed by
+      # real Electron (safestorage_linux.sh). DPAPI is real on windows-latest.
+      - name: token decoding (plain, and Cursor 3.32+ encrypted-at-rest on all three OSes)
+        run: uv run --with cryptography test/token_spec.py
+
       - name: sidecar startup contract (real sidecar, synthesized install)
         run: python test/handshake_spec.py
 
@@ -53,6 +59,9 @@ jobs:
 
       - name: hint chrome spec (show_hints rendering + normalization)
         run: nvim --headless -u NONE -c "luafile test/hints_spec.lua"
+
+      - name: hint_keys spec (key names in the hint chrome, default + custom)
+        run: nvim --headless -u NONE -c "luafile test/hint_keys_spec.lua"
 
       - name: insert-only spec (reply after <Esc> dropped, <C-c> dismisses, <C-o> detours)
         run: nvim --headless -u NONE -c "luafile test/modes_spec.lua"

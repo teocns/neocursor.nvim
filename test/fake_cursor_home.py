@@ -5,7 +5,8 @@
 
 Writes exactly what sidecar.py reads at startup:
 
-    <root>/User/globalStorage/state.vscdb    ItemTable row w/ a dummy token
+    <root>/User/globalStorage/state.vscdb    ItemTable rows: a dummy token and
+                                             the Cursor version that "last ran"
     <root>/User/globalStorage/storage.json   dummy telemetry machine ids
 
 That's enough to exercise the whole startup path — path resolution, the SQLite
@@ -19,17 +20,18 @@ import sys
 from pathlib import Path
 
 TOKEN = "not-a-real-token.fake-for-ci"
+VERSION = "3.32.25"
 
 
-def build(root: Path) -> Path:
+def build(root: Path, token: str = TOKEN, version: str = VERSION) -> Path:
     gs = root / "User" / "globalStorage"
     gs.mkdir(parents=True, exist_ok=True)
     db = gs / "state.vscdb"
     con = sqlite3.connect(db)
     con.execute("CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE, value BLOB)")
-    con.execute(
+    con.executemany(
         "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
-        ("cursorAuth/accessToken", TOKEN),
+        [("cursorAuth/accessToken", token), ("cursor.startupMetrics.lastVersion", version)],
     )
     con.commit()
     con.close()

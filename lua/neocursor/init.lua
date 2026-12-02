@@ -57,6 +57,15 @@ local function hints()
   return (state.cfg and state.cfg.show_hints) or HINTS_ALL
 end
 
+-- Key names printed in the hint chrome. Display only: the mappings themselves
+-- are map_tab / your own keymaps, so someone who accepts with <C-y> (map_tab =
+-- false) can make the label tell the truth instead of advertising <Tab>.
+local function hint_key(which)
+  local k = state.cfg and state.cfg.hint_keys or {}
+  if which == "accept" then return k.accept or "<Tab>" end
+  return k.dismiss or "<Esc>"
+end
+
 local function plugin_root()
   local src = debug.getinfo(1, "S").source:sub(2)
   return vim.fn.fnamemodify(src, ":h:h:h") -- .../lua/neocursor/init.lua -> root
@@ -201,6 +210,10 @@ local function apply_config(cfg)
   if type(cfg.reject_hard) == "number" then state.cfg.reject_hard = cfg.reject_hard end
   if type(cfg.max_cleared) == "number" then state.cfg.max_cleared = cfg.max_cleared end
   if type(cfg.is_fused) == "boolean" then state.cfg.is_fused = cfg.is_fused end
+  -- What we're talking to, for :NeocursorDebug and bug reports: the Cursor
+  -- build that wrote the session, and whether its token was stored encrypted.
+  if type(cfg.cursor_version) == "string" then state.cursor_version = cfg.cursor_version end
+  if type(cfg.token_storage) == "string" then state.token_storage = cfg.token_storage end
   log(("CONFIG  debounce=%sms heuristics=%d excludes=%d"):format(
     state.cfg.debounce, #state.cfg.heuristics, #state.cfg.exclude_patterns))
 end
@@ -281,7 +294,7 @@ local function show_edit(edit)
     -- without mapping a key —
     -- and it names the one key every neovim user presses without thinking.
     local label = hints().edit
-      and ((at and "<Tab> accept" or "<Tab> jump") .. " · <Esc> dismiss")
+      and (hint_key("accept") .. (at and " accept" or " jump") .. " · " .. hint_key("dismiss") .. " dismiss")
       or nil
     preview.diff(bufnr, start0, cur_range, lines, label)
   end
@@ -428,11 +441,11 @@ local function show_prediction()
     local lc = vim.api.nvim_buf_line_count(bufnr)
     local row1 = math.min(math.max(p.line, 1), lc)
     if row1 == vim.api.nvim_win_get_cursor(0)[1] then return false end
-    if paint then preview.prediction(bufnr, row1 - 1, "<Tab> → L" .. row1) end
+    if paint then preview.prediction(bufnr, row1 - 1, hint_key("accept") .. " → L" .. row1) end
   else
     -- cross-file target: anchor the hint at the cursor, name the destination
     local cur0 = vim.api.nvim_win_get_cursor(0)[1] - 1
-    if paint then preview.prediction(bufnr, cur0, ("<Tab> → %s:%d"):format(p.path, p.line)) end
+    if paint then preview.prediction(bufnr, cur0, (hint_key("accept") .. " → %s:%d"):format(p.path, p.line)) end
   end
   log(("PRED    → %s:%d"):format(p.path or "·", p.line))
   return true
@@ -1154,11 +1167,13 @@ function M.setup(opts)
   opts = opts or {}
   state.cfg = {
     debounce = opts.debounce or 250,
-    sidecar_cmd = opts.sidecar_cmd or { "uv", "run", "--with", "httpx[http2]" },
+    -- cryptography decrypts Cursor 3.32+'s at-rest token; see cursor_token.py
+    sidecar_cmd = opts.sidecar_cmd or { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
     map_tab = opts.map_tab ~= false, -- set false when another plugin (cmp) owns <Tab>
     filetypes = opts.filetypes,      -- optional allow-list; nil = all normal buffers
     filter = opts.filter,            -- optional fn() -> false holds suggestions back (not a reject)
     show_hints = normalize_hints(opts.show_hints), -- display-only chrome; see normalize_hints
+    hint_keys = opts.hint_keys,      -- display-only key names: { accept = "<Tab>", dismiss = "<Esc>" }
     exclude_patterns = {},           -- filled from CppConfig (skip .env/.pem/... as context)
     heuristics = {},                 -- filled from CppConfig (active suppression rules)
     reject_hard = 2,
@@ -1311,6 +1326,8 @@ function M.setup(opts)
     local lines = {
       "── neocursor debug ──",
       "sidecar job : " .. tostring(state.job) .. (state.ready and "  READY" or "  (no ready signal)"),
+      "cursor      : " .. tostring(state.cursor_version or "unknown")
+        .. "  token=" .. tostring(state.token_storage or "unknown"),
       "requests    : seq=" .. tostring(state.seq) .. "  last_ok=" .. tostring(state.last_ok_at or "never"),
       "suggestion  : " .. (s and (s.mode .. "  lines=" .. #s.lines) or "none"),
       "chain       : " .. (state.queue and (state.queue.idx .. "/" .. #state.queue.list) or "none"),
@@ -1331,7 +1348,7 @@ function M.setup(opts)
     vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO)
   end, { desc = "neocursor diagnostics" })
 
-  vim.notify("neocursor ready — type in insert mode; <Tab> accepts", vim.log.levels.INFO)
+  vim.notify("neocursor ready — type in insert mode; " .. hint_key("accept") .. " accepts", vim.log.levels.INFO)
 end
 
 return M

@@ -57,6 +57,11 @@ Works on **macOS, Linux and Windows**; the sidecar finds Cursor's session
 wherever your platform puts it. Portable install, Flatpak/Snap, or WSL? See
 [Cursor can't be found](./docs/troubleshooting.md#cursor-cant-be-found).
 
+Tested against **Cursor 3.32.25**. Cursor 3.32+ encrypts the session token; the
+sidecar decrypts it with your OS keychain or keyring, and on macOS that means a
+one-time-per-launch prompt. Which Cursor each release was tested on, and what
+each platform needs: [docs/compatibility.md](./docs/compatibility.md).
+
 ---
 
 ## Installation
@@ -68,7 +73,7 @@ wherever your platform puts it. Portable install, Flatpak/Snap, or WSL? See
   "teocns/neocursor.nvim",
   event = "InsertEnter",
   -- pre-warm the sidecar (double quotes so cmd.exe and sh both parse it)
-  build = 'uv run --with "httpx[http2]" python -c "import httpx"',
+  build = 'uv run --with "httpx[http2]" --with cryptography python -c "import httpx"',
   opts = {},
 }
 ```
@@ -164,7 +169,8 @@ require("neocursor").setup({
   filetypes   = nil,
   filter      = nil,
   show_hints  = true,
-  sidecar_cmd = { "uv", "run", "--with", "httpx[http2]" },
+  hint_keys   = { accept = "<Tab>", dismiss = "<Esc>" },
+  sidecar_cmd = { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
 })
 ```
 
@@ -176,6 +182,7 @@ require("neocursor").setup({
 | `filetypes` | `string[]` \| `nil` | Allow-list, e.g. `{ "python", "lua" }`. `nil` means every normal buffer. |
 | `filter` | `function` \| `nil` | Return `false` to hold suggestions back, e.g. while a completion menu is open. Not a rejection. |
 | `show_hints` | `boolean` \| `table` | Hint chrome. `false` hides it; a table hides one surface. |
+| `hint_keys` | `table` | Key names the hint chrome prints. Display only — set it when you accept with something other than `<Tab>`. |
 | `sidecar_cmd` | `string[]` | How the Python sidecar launches. Override only for unusual setups. |
 
 **Full reference** → [docs/configuration.md](./docs/configuration.md): what each

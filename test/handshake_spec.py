@@ -15,6 +15,10 @@ specific and therefore easy to break:
   * a request still gets a framed reply (an auth error here, since the token is
     fake) rather than killing the process
   * a missing install exits 1 with an actionable message, not a traceback
+  * the config line reports the Cursor version and how the token was stored
+  * an unreadable encrypted token exits 1 naming the Cursor version and token
+    format, and never says "ready" (no keychain is touched: it fails on the
+    base64 before any key lookup)
 
 The live backend is deliberately out of scope: that path is httpx over TLS and
 is not platform-specific.
@@ -36,7 +40,7 @@ import fake_cursor_home  # noqa: E402
 
 # Same launch shape as init.lua's sidecar_cmd; override for a preinstalled env.
 _override = os.environ.get("NC_SIDECAR_CMD")
-CMD = (_override.split() if _override else ["uv", "run", "--with", "httpx[http2]"]) + [
+CMD = (_override.split() if _override else ["uv", "run", "--with", "httpx[http2]", "--with", "cryptography"]) + [
     str(ROOT / "sidecar.py")
 ]
 
@@ -61,6 +65,7 @@ class Sidecar:
             CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env
         )
         self.q = queue.Queue()
+        self.backlog = []
         for tag, stream in (("out", self.p.stdout), ("err", self.p.stderr)):
             threading.Thread(target=self._pump, args=(tag, stream), daemon=True).start()
 
@@ -70,7 +75,16 @@ class Sidecar:
         self.q.put((tag, None))
 
     def wait_for(self, tag, pred, timeout=60):
-        """Next line on `tag` matching pred (raw bytes), or None on timeout."""
+        """Next line on `tag` matching pred (raw bytes), or None on timeout.
+
+        Lines that don't match are kept, not dropped: stdout and stderr are
+        pumped by separate threads, so the config line on stdout can land in
+        the queue before the "ready" line on stderr that precedes it.
+        """
+        for i, (t, raw) in enumerate(self.backlog):
+            if t == tag and pred(raw):
+                del self.backlog[i]
+                return raw
         end = time.time() + timeout
         while time.time() < end:
             try:
@@ -81,6 +95,7 @@ class Sidecar:
                 continue
             if t == tag and pred(raw):
                 return raw
+            self.backlog.append((t, raw))
         return None
 
     def send(self, obj):
@@ -111,7 +126,10 @@ with tempfile.TemporaryDirectory() as td:
         if cfg:
             # The Windows assertion: text mode would have made this b"}\r\n".
             check("stdout framed with LF, not CRLF", cfg.endswith(b"\n") and not cfg.endswith(b"\r\n"))
-            check("config line is JSON with a config key", "config" in json.loads(cfg.decode()))
+            conf = json.loads(cfg.decode()).get("config") or {}
+            check("config line is JSON with a config key", bool(conf))
+            check("config reports the Cursor version", conf.get("cursor_version"), fake_cursor_home.VERSION)
+            check("config reports a plain token as plain", conf.get("token_storage"), "plain")
 
         sc.send(
             {
@@ -144,6 +162,22 @@ with tempfile.TemporaryDirectory() as td:
     check("exits non-zero", r.returncode != 0)
     check("names state.vscdb", "state.vscdb" in err)
     check("points at the override", "CURSOR_CONFIG_DIR" in err)
+    check("no python traceback", "Traceback" not in err)
+
+# --- failure path: encrypted token we can't read ---------------------------
+with tempfile.TemporaryDirectory() as td:
+    print("unreadable encrypted token")
+    cursor_dir = Path(td) / "Cursor"
+    fake_cursor_home.build(cursor_dir, token="cursor-safe-storage:v1:!!not-base64!!")
+    env = dict(os.environ, CURSOR_CONFIG_DIR=str(cursor_dir))
+    env.pop("CURSOR_STATE_DB_PATH", None)
+    r = subprocess.run(CMD, capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=300)
+    err = r.stderr.decode(errors="replace")
+    check("exits non-zero", r.returncode != 0)
+    check("says the token is encrypted", "encrypted" in err)
+    check("names the Cursor version for the bug report", f"Cursor {fake_cursor_home.VERSION}" in err)
+    check("names the stored format", "token stored encrypted (malformed)" in err)
+    check("never prints init.lua's ready signal", "ready" not in err.lower())
     check("no python traceback", "Traceback" not in err)
 
 print(f"\n{'FAILED: ' + ', '.join(_fails) if _fails else 'handshake contract holds'}")
