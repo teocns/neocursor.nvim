@@ -70,6 +70,17 @@ local function clear_suggestion()
   state.queue = nil -- abandon any pending multi-edit chain
 end
 
+-- The user's `filter` gate: false holds requests back and drops replies that
+-- land while it's closed. Deliberately not a rejection — the model never hears
+-- about it, so a completion menu flickering open can't walk us into the mute.
+-- An erroring filter fails open: a bug there shouldn't silence the plugin.
+local function filtered()
+  local f = state.cfg and state.cfg.filter
+  if not f then return false end
+  local ok, allow = pcall(f)
+  return ok and allow == false
+end
+
 local function buf_relpath(b)
   local n = vim.api.nvim_buf_get_name(b)
   if n == "" then return nil end
@@ -525,6 +536,10 @@ local function handle_result(res)
     return
   end
   state.last_ok_at = os.time()
+  if filtered() then -- e.g. completion menu opened while in flight: drop, don't count
+    log("FILTER  #" .. tostring(res.id))
+    return
+  end
   if res.id ~= state.seq then
     -- The reply outlived its request — but if the buffer is still byte-for-byte
     -- the one it was computed against (only movement-triggered refires bumped
@@ -832,6 +847,7 @@ end
 -- replaces it atomically in render_result.
 local function schedule_request(keep)
   if not should_attach(vim.api.nvim_get_current_buf()) then return end
+  if filtered() then clear_suggestion(); cancel_timer(); return end -- quiet: not a rejection
   if not keep then clear_suggestion() end
   cancel_timer()
   state.timer = uv.new_timer()
@@ -1079,6 +1095,15 @@ M._normalize_hints = normalize_hints
 -- assert *why* a suggestion is gone (DISMISS vs DROP), not just that it is
 function M._log_lines() return vim.deepcopy(state.log) end
 
+-- Clear the suggestion WITHOUT filing a rejection — unlike dismiss(), nothing
+-- counts toward the mute threshold or the per-edit reject memory. For UI
+-- conflicts rather than user intent, e.g. a completion menu opening over the
+-- ghost text (pair it with `filter` so the next request is held back too).
+function M.hide()
+  clear_suggestion()
+  cancel_timer()
+end
+
 -- Dismiss without leaving insert mode. <Esc> does the same thing and then exits
 -- insert; this is the variant for when you want to keep typing. <C-]> is the
 -- key copilot.vim, copilot.lua and avante.nvim all use for it.
@@ -1132,6 +1157,7 @@ function M.setup(opts)
     sidecar_cmd = opts.sidecar_cmd or { "uv", "run", "--with", "httpx[http2]" },
     map_tab = opts.map_tab ~= false, -- set false when another plugin (cmp) owns <Tab>
     filetypes = opts.filetypes,      -- optional allow-list; nil = all normal buffers
+    filter = opts.filter,            -- optional fn() -> false holds suggestions back (not a reject)
     show_hints = normalize_hints(opts.show_hints), -- display-only chrome; see normalize_hints
     exclude_patterns = {},           -- filled from CppConfig (skip .env/.pem/... as context)
     heuristics = {},                 -- filled from CppConfig (active suppression rules)

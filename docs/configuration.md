@@ -11,6 +11,7 @@ require("neocursor").setup({
   map_tab     = true,
   map_partial = "<M-Right>",
   filetypes   = nil,
+  filter      = nil,
   show_hints  = true,
   sidecar_cmd = { "uv", "run", "--with", "httpx[http2]" },
 })
@@ -27,6 +28,7 @@ confirm an option actually took effect.
 - [`map_tab`](#map_tab)
 - [`map_partial`](#map_partial)
 - [`filetypes`](#filetypes)
+- [`filter`](#filter)
 - [`show_hints`](#show_hints)
 - [`sidecar_cmd`](#sidecar_cmd)
 
@@ -81,6 +83,42 @@ filetypes = { "python", "lua", "typescript" }
 Special buffers — anything with a non-empty `buftype`, such as terminals, help
 windows and file pickers — are always skipped regardless of this setting.
 `:NeocursorDebug` reports `attach ok` for the current buffer.
+
+---
+
+## `filter`
+
+`function` or `nil` — default `nil`
+
+Called before each request and again when a reply lands. Return `false` to hold
+suggestions back for now; anything else (including an error inside the
+function) lets them through.
+
+The use case is a UI conflict rather than a judgement on the suggestion — the
+usual one is a completion menu opening over the ghost text:
+
+```lua
+filter = function()
+  local ok, blink = pcall(require, "blink.cmp")
+  return not (ok and blink.is_visible())
+end,
+```
+
+Pair it with `require("neocursor").hide()` to clear a suggestion that was
+already on screen when the menu opened:
+
+```lua
+vim.api.nvim_create_autocmd("User", {
+  pattern = "BlinkCmpMenuOpen",
+  callback = function() require("neocursor").hide() end,
+})
+```
+
+Neither files a rejection. That's the difference from `dismiss()` and `<Esc>`:
+those tell the model "no" and count toward Cursor's mute threshold
+(`maxNumberOfClearedSuggestionsSinceLastAccept`), so wiring them to a menu that
+opens on most keystrokes would quietly mute the plugin. `filter` and `hide()`
+never touch that counter.
 
 ---
 

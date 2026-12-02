@@ -162,6 +162,7 @@ require("neocursor").setup({
   map_tab     = true,
   map_partial = "<M-Right>",
   filetypes   = nil,
+  filter      = nil,
   show_hints  = true,
   sidecar_cmd = { "uv", "run", "--with", "httpx[http2]" },
 })
@@ -173,6 +174,7 @@ require("neocursor").setup({
 | `map_tab` | `boolean` | `false` leaves `<Tab>` unmapped so nvim-cmp / blink.cmp can own it. |
 | `map_partial` | `string` \| `false` | Key for word-by-word accept. `false` disables it. |
 | `filetypes` | `string[]` \| `nil` | Allow-list, e.g. `{ "python", "lua" }`. `nil` means every normal buffer. |
+| `filter` | `function` \| `nil` | Return `false` to hold suggestions back, e.g. while a completion menu is open. Not a rejection. |
 | `show_hints` | `boolean` \| `table` | Hint chrome. `false` hides it; a table hides one surface. |
 | `sidecar_cmd` | `string[]` | How the Python sidecar launches. Override only for unusual setups. |
 
