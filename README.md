@@ -168,6 +168,7 @@ require("neocursor").setup({
   map_partial = "<M-Right>",
   filetypes   = nil,
   show_hints  = true,
+  hint_keys   = { accept = "<Tab>", dismiss = "<Esc>" },
   sidecar_cmd = { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
 })
 ```
@@ -179,6 +180,7 @@ require("neocursor").setup({
 | `map_partial` | `string` \| `false` | Key for word-by-word accept. `false` disables it. |
 | `filetypes` | `string[]` \| `nil` | Allow-list, e.g. `{ "python", "lua" }`. `nil` means every normal buffer. |
 | `show_hints` | `boolean` \| `table` | Hint chrome. `false` hides it; a table hides one surface. |
+| `hint_keys` | `table` | Key names the hint chrome prints. Display only — set it when you accept with something other than `<Tab>`. |
 | `sidecar_cmd` | `string[]` | How the Python sidecar launches. Override only for unusual setups. |
 
 **Full reference** → [docs/configuration.md](./docs/configuration.md): what each

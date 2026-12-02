@@ -12,6 +12,7 @@ require("neocursor").setup({
   map_partial = "<M-Right>",
   filetypes   = nil,
   show_hints  = true,
+  hint_keys   = { accept = "<Tab>", dismiss = "<Esc>" },
   sidecar_cmd = { "uv", "run", "--with", "httpx[http2]", "--with", "cryptography" },
 })
 ```
@@ -28,6 +29,7 @@ confirm an option actually took effect.
 - [`map_partial`](#map_partial)
 - [`filetypes`](#filetypes)
 - [`show_hints`](#show_hints)
+- [`hint_keys`](#hint_keys)
 - [`sidecar_cmd`](#sidecar_cmd)
 
 ---
@@ -121,6 +123,30 @@ pill:
 ```lua
 show_hints = { edit = false }
 ```
+
+---
+
+## `hint_keys`
+
+`table` — default `{ accept = "<Tab>", dismiss = "<Esc>" }`
+
+The key names printed in the hint chrome — the edit label
+(`⟪neocursor · <Tab> accept · <Esc> dismiss⟫`), the prediction pill
+(`⟪<Tab> → L42⟫`) and the startup notice. **Display only**: it maps nothing.
+
+Set it when you've moved accepting off `<Tab>`, so the label stops advertising
+a key that does something else:
+
+```lua
+require("neocursor").setup({
+  map_tab   = false,
+  hint_keys = { accept = "<C-y>", dismiss = "<C-x>" },
+})
+vim.keymap.set("i", "<C-y>", function() require("neocursor").accept() end)
+vim.keymap.set("i", "<C-x>", function() require("neocursor").dismiss() end)
+```
+
+Either key may be omitted; it falls back to its default.
 
 ---
 
