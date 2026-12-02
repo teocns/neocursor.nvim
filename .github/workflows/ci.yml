@@ -42,8 +42,11 @@ jobs:
       - name: path resolution (all three platform layouts, faked)
         run: python test/paths_spec.py
 
-      - name: token decoding (plaintext passthrough, Cursor 3.x encrypted-at-rest)
-        run: python test/token_spec.py
+      # DPAPI, the macOS keychain and Linux keyrings can't be signed into on a
+      # runner: the spec stubs the key lookups and checks the AES layer with
+      # fixtures, including ones sealed by real Electron (safestorage_linux.sh).
+      - name: token decoding (plain, and Cursor 3.32+ encrypted-at-rest on all three OSes)
+        run: uv run --with cryptography test/token_spec.py
 
       - name: sidecar startup contract (real sidecar, synthesized install)
         run: python test/handshake_spec.py
