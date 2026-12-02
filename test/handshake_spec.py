@@ -61,6 +61,7 @@ class Sidecar:
             CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env
         )
         self.q = queue.Queue()
+        self.backlog = []
         for tag, stream in (("out", self.p.stdout), ("err", self.p.stderr)):
             threading.Thread(target=self._pump, args=(tag, stream), daemon=True).start()
 
@@ -70,7 +71,16 @@ class Sidecar:
         self.q.put((tag, None))
 
     def wait_for(self, tag, pred, timeout=60):
-        """Next line on `tag` matching pred (raw bytes), or None on timeout."""
+        """Next line on `tag` matching pred (raw bytes), or None on timeout.
+
+        Lines that don't match are kept, not dropped: stdout and stderr are
+        pumped by separate threads, so the config line on stdout can land in
+        the queue before the "ready" line on stderr that precedes it.
+        """
+        for i, (t, raw) in enumerate(self.backlog):
+            if t == tag and pred(raw):
+                del self.backlog[i]
+                return raw
         end = time.time() + timeout
         while time.time() < end:
             try:
@@ -81,6 +91,7 @@ class Sidecar:
                 continue
             if t == tag and pred(raw):
                 return raw
+            self.backlog.append((t, raw))
         return None
 
     def send(self, obj):
